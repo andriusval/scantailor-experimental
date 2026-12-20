@@ -42,6 +42,8 @@ jobs:
   build-linux:
     needs: version
     runs-on: ubuntu-24.04
+    env:
+      ST_VERSION: ${{ needs.version.outputs.version }}
     strategy:
       fail-fast: false
       matrix:
@@ -68,7 +70,7 @@ jobs:
       run: |
         qt6=OFF
         [ "${{ matrix.qt }}" = 6 ] && qt6=ON
-        cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DST_USE_QT6=$qt6 -DENABLE_OPENCL=ON
+        cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DST_USE_QT6=$qt6 -DENABLE_OPENCL=ON -DCMAKE_INSTALL_PREFIX=/usr
 
     - name: Build
       run: cmake --build build --parallel $(nproc)
@@ -86,6 +88,33 @@ jobs:
         QT_QPA_PLATFORM=offscreen build/scantailor-experimental-cli --help > help.txt 2>&1 || true
         head -5 help.txt
         test -s help.txt
+
+    - name: Make the deb package
+      if: matrix.qt == 6
+      run: |
+        cd build
+        # The project sets no binary package generator for Linux, so the options of the package come from here.
+        cpack -G DEB -D CPACK_CMAKE_GENERATOR=Ninja -D CPACK_PACKAGE_NAME=scantailor-experimental \
+          -D CPACK_PACKAGE_VERSION="$ST_VERSION" -D CPACK_DEBIAN_FILE_NAME=DEB-DEFAULT \
+          -D CPACK_DEBIAN_PACKAGE_SHLIBDEPS=ON -D CPACK_DEBIAN_PACKAGE_SECTION=graphics -D CPACK_STRIP_FILES=ON \
+          -D "CPACK_DEBIAN_PACKAGE_MAINTAINER=ImageProcessing-ElectronicPublications <https://github.com/ImageProcessing-ElectronicPublications>" \
+          -D "CPACK_PACKAGE_DESCRIPTION_SUMMARY=Interactive post-processing tool for scanned pages"
+        mkdir -p ../packages
+        # The package needs the libraries of Ubuntu 24.04, so the name tells the system.
+        cp scantailor-experimental_*_amd64.deb "../packages/scantailor-experimental-${ST_VERSION}-ubuntu24.04-amd64.deb"
+
+    - name: Install the package
+      if: matrix.qt == 6
+      run: |
+        sudo apt-get install -y ./packages/*.deb
+        QT_QPA_PLATFORM=offscreen scantailor-experimental-cli --help > help.txt 2>&1 || true
+        test -s help.txt
+
+    - uses: actions/upload-artifact@v4
+      if: matrix.qt == 6
+      with:
+        name: packages-linux
+        path: packages/*
 
   build-macos:
     runs-on: macos-15
