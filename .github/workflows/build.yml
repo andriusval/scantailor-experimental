@@ -336,7 +336,8 @@ jobs:
           # The runner image does not always have Inno Setup.
           choco install innosetup --no-progress -y
         fi
-        "$iscc" "/DAppVersion=${ST_VERSION}" "/DSourceRoot=$(cygpath -w "$PWD")" \
+        # MSYS2 converts an argument that starts with a slash to a path, so the options of ISCC stay as they are.
+        MSYS2_ARG_CONV_EXCL='*' "$iscc" "/DAppVersion=${ST_VERSION}" "/DSourceRoot=$(cygpath -w "$PWD")" \
           "/DBundleDir=$(cygpath -w "$PWD/dist/scantailor-experimental")" "/DOutputDir=$(cygpath -w "$PWD/packages")" \
           packaging/windows/scantailor-experimental-user.iss
         ls -l packages
