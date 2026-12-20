@@ -233,9 +233,14 @@ jobs:
           mkdir -p dmg-temp
           cp -R "$APP" dmg-temp/
           ln -s /Applications dmg-temp/Applications
-          hdiutil create -volname "ScanTailor Experimental" \
-            -srcfolder dmg-temp -ov -format UDZO \
-            scantailor-experimental_arm64.dmg
+          # hdiutil sometimes fails with "Resource busy" on the runner, so the step tries again.
+          for i in 1 2 3 4 5; do
+            hdiutil create -volname "ScanTailor Experimental" \
+              -srcfolder dmg-temp -ov -format UDZO \
+              scantailor-experimental_arm64.dmg && break
+            [ "$i" = 5 ] && exit 1
+            sleep 10
+          done
           mkdir -p packages
           cp scantailor-experimental_arm64.dmg "packages/scantailor-experimental-${ST_VERSION}-macos-arm64.dmg"
 
@@ -265,7 +270,7 @@ jobs:
         pacboy: >-
           toolchain:p cmake:p ninja:p qt6-base:p qt6-tools:p qt6-translations:p
           eigen3:p boost:p libtiff:p libjpeg-turbo:p libpng:p zlib:p
-          opencl-headers:p opencl-icd:p nsis:p
+          opencl-headers:p opencl-clhpp:p opencl-icd:p nsis:p
 
     - name: Configure CMake
       run: |
