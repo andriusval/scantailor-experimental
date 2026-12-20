@@ -301,7 +301,12 @@ jobs:
         cp build/*.qm "$out/translations/"
         cp -r src/stylesheets "$out/"
         cp LICENSE build/LICENSE_COMPLETE "$out/" 2>/dev/null || cp LICENSE "$out/"
-        windeployqt=$(ls /ucrt64/bin/windeployqt6.exe /ucrt64/bin/windeployqt-qt6.exe /ucrt64/bin/windeployqt.exe 2>/dev/null | head -1)
+        # The shell of MSYS2 uses pipefail, so a test for each name replaces a pipe from ls.
+        windeployqt=
+        for w in windeployqt6 windeployqt-qt6 windeployqt; do
+          [ -x "/ucrt64/bin/$w.exe" ] && windeployqt="/ucrt64/bin/$w.exe" && break
+        done
+        test -n "$windeployqt"
         "$windeployqt" --release --no-compiler-runtime --dir "$out" "$out/scantailor-experimental.exe"
         # The MinGW runtime and the libraries come from MSYS2, so copy each DLL that a program file needs.
         for i in 1 2 3; do
